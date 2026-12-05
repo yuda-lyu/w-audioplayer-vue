@@ -1,11 +1,11 @@
 {
   "name": "w-audioplayer-vue",
-  "version": "2.0.91",
+  "version": "2.0.92",
   "main": "dist/w-audioplayer-vue.umd.js",
   "dependencies": {
-    "w-component-vue": "^2.5.87",
+    "w-component-vue": "^2.5.90",
     "w-howler": "^1.0.41",
-    "wsemi": "^1.9.95"
+    "wsemi": "^1.9.103"
   },
   "devDependencies": {
     "eslint": "^8.37.0",
