@@ -1,11 +1,11 @@
 {
   "name": "w-audioplayer-vue",
-  "version": "2.0.93",
+  "version": "2.0.94",
   "main": "dist/w-audioplayer-vue.umd.js",
   "dependencies": {
-    "w-component-vue": "^2.5.91",
-    "w-howler": "^1.0.42",
-    "wsemi": "^1.9.104"
+    "w-component-vue": "^2.5.92",
+    "w-howler": "^1.0.43",
+    "wsemi": "^1.9.106"
   },
   "devDependencies": {
     "eslint": "^8.37.0",
@@ -18,7 +18,7 @@
     "@vue/cli-plugin-eslint": "^5.0.8",
     "@vue/cli-service": "^5.0.8",
     "vue": "^2.7.16",
-    "w-package-tools": "^1.1.35",
+    "w-package-tools": "^1.1.36",
     "eslint-plugin-n": "^16.6.2"
   },
   "scripts": {
