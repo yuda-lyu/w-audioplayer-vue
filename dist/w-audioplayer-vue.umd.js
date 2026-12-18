@@ -1,5 +1,5 @@
 /*!
- * w-audioplayer-vue v2.0.107
+ * w-audioplayer-vue v2.0.108
  * (c) 2018-2021 yuda-lyu(semisphere)
  * Released under the MIT License.
  */
