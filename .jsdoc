@@ -9,7 +9,8 @@
     },
     "plugins": [
         "plugins/markdown",
-        "node_modules/jsdoc-vuejs"
+        "node_modules/jsdoc-vuejs",
+        "node_modules/w-package-tools/src/jsdocInlineTags.cjs"
     ],
     "opts": {
         "template": "node_modules/docdash",
