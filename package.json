@@ -1,12 +1,12 @@
 {
   "name": "w-audioplayer-vue",
-  "version": "2.0.118",
+  "version": "2.0.119",
   "description": "具播放清單與拖曳加入音檔之Vue2音訊播放器元件",
   "main": "dist/w-audioplayer-vue.umd.js",
   "dependencies": {
-    "w-component-vue": "^2.5.123",
-    "w-howler": "^1.0.49",
-    "wsemi": "^1.9.128"
+    "w-component-vue": "^2.5.125",
+    "w-howler": "^1.0.50",
+    "wsemi": "^1.9.129"
   },
   "devDependencies": {
     "eslint": "^8.37.0",
@@ -19,7 +19,7 @@
     "@vue/cli-plugin-eslint": "^5.0.8",
     "@vue/cli-service": "^5.0.8",
     "vue": "^2.7.16",
-    "w-package-tools": "^1.1.43",
+    "w-package-tools": "^1.1.45",
     "eslint-plugin-n": "^16.6.2"
   },
   "scripts": {
