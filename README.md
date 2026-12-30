@@ -25,7 +25,7 @@ An audio player by howler.
 
 | 名稱 | 參數 | 說明 |
 | --- | --- | --- |
-| WAudioplayerVue | [items], [dropTextColor], [backgroundColor], [barHeight], [barColor], [barBackgroundColor], [menuTextColor], [menuIconColor], [menuIconColorActive], [itemTextColor], [itemTextColorActive], [itemTextColorHover], [itemHeightMin], [itemSeplineColor], [scrollBarColor], [scrollBarColorHover], [textDrop], [textDropMsg], [textPlayItem], [textWaitUserPlay], [textTitlePlay], [textTitlePause], [textTitleLoop], [textTitleRepeat], [textTitleRandom], [textTitleDeleteAll] |  |
+| WAudioplayerVue | [items], [dropTextColor], [backgroundColor], [barHeight], [barColor], [barBackgroundColor], [menuTextColor], [menuIconColor], [menuIconColorActive], [itemTextColor], [itemTextColorActive], [itemTextColorHover], [itemHeightMin], [itemSeplineColor], [scrollBarColor], [scrollBarColorHover], [textDrop], [textDropMsg], [textDropNoAudio], [textPlayError], [textPlayItem], [textWaitUserPlay], [textTitlePlay], [textTitlePause], [textTitleLoop], [textTitleRepeat], [textTitleRandom], [textTitleDeleteAll] | 具播放清單與拖曳加入音檔之音訊播放器 事件:play-error |
 
 <!-- wpt:api:end -->
 
@@ -43,7 +43,7 @@ npm i w-audioplayer-vue
 By import:
 ```alias
 <w-audioplayer-vue 
-    v-model="..."
+    :items="items"
 ></w-audioplayer-vue>
 
 import WAudioplayerVue from 'w-audioplayer-vue'
@@ -64,16 +64,21 @@ Add script for w-audioplayer-vue.
 ```
 Directly use:
 ```alias
-<w-audioplayer-vue 
-    v-model="..."
-></w-audioplayer-vue>
+<div id="app" style="width:400px; height:600px;">
+    <w-audioplayer-vue 
+        :items="items"
+    ></w-audioplayer-vue>
+</div>
 
 Vue.component('w-audioplayer-vue', window['w-audioplayer-vue'])
 
 new Vue({
     el: '#app',
     data: {
-        content: 'abc中文123'
+        items: [
+            { name: 'song-1.mp3', url: './song-1.mp3' },
+            { name: 'song-2.mp3', url: './song-2.mp3' },
+        ]
     }
 })
 ```
@@ -105,6 +110,64 @@ export default {
 }
 </script>
 ```
+
+### 曲目清單之更新
+
+- `items` 之內容改變時(換成新陣列,或就地 `push`、修改元素之 `name`、`url`),清單中來自 `items` 之曲目整批換新;使用者拖曳加入者保留,並接在其後.
+- 播放中或暫停中之曲目於更新後仍在(`name` 與 `url` 皆相同)則繼續,不重新載入;不在則停止,回到未選取.
+- 各曲目之 `name` 與 `url` 皆與上次相同時不更新,故父層重繪不會補回使用者已刪除之曲目.使用者刪除全部後要重新載入相同之曲目,先給 `[]`,待更新後再給原內容:
+
+```alias
+this.items = []
+await this.$nextTick()
+this.items = [{ name: 'song-1.mp3', url: './song-1.mp3' }]
+```
+
+- `items` 不為陣列時視為 `[]`;`name` 或 `url` 不為非空字串之元素略過,其餘照列.
+
+### 可接受之副檔名
+
+`mp3`、`mpeg`、`opus`、`ogg`、`oga`、`wav`、`aac`、`caf`、`m4a`、`mp4`、`weba`、`webm`、`dolby`、`flac`
+
+- 副檔名取自 `name`(拖曳加入者為檔名),不分大小寫,不計頭尾空白;沒有副檔名或不在上列者不列入清單.能否播放仍視瀏覽器是否支援該格式.
+- `name` 可為網址:清單顯示最後一段,副檔名取自 `?` 與 `#` 之前,例如 `https://example.com/song.mp3?v=1`.
+
+### 播放失敗與拖入失敗
+
+- 播放失敗時(網址無法載入、格式不支援等)停在該曲目,顯示 `textPlayError`,並發出 `play-error` 事件;不自動播放下一首.再按播放按鈕或點該曲目即重試.
+- 瀏覽器於使用者操作頁面前不允許發聲,此時開始播放者通常不算失敗,待使用者點擊頁面後才發聲.
+- 拖入之檔案皆非音訊時顯示 `textDropNoAudio`,清單與播放狀態不變.
+
+```alias
+<w-audioplayer-vue
+    :items="items"
+    textPlayError="無法播放此檔案"
+    textDropNoAudio="找不到音訊檔案"
+    @play-error="({name,url,err})=>{console.log('play-error',name,url,err.message)}"
+></w-audioplayer-vue>
+```
+
+## Breaking changes
+
+### 晚於 2.0.119 之版本
+
+以 `items` 給曲目並播放者之用法不變.下列情形之行為改變:
+
+| 項目 | 改前 | 改後 | 使用端 |
+| --- | --- | --- | --- |
+| 按鈕圖示 | 播放、暫停、循環、單曲、隨機、刪除全部與各曲目之刪除按鈕皆不顯示 | 顯示 | 無 |
+| `items` 內容改變 | 新曲目加在既有清單之後,既有者不移除 | 來自 `items` 者整批換新,使用者拖曳加入者保留 | 只給新增曲目而要保留原有者,改為給完整之清單 |
+| `items` 改為 `[]` | 清單不變 | 來自 `items` 者移除,其中有播放中者則停止 | 不要清空者不給 `[]` |
+| 父層重繪而 `items` 為模板內之陣列字面值 | 每次重繪皆再加入一次 | 內容相同時不更新 | 無;為此加上之快取可移除 |
+| `items` 之顯示時點 | 掛載或更新後約 1 毫秒才加入清單 | 掛載時、更新時即反映 | 無;為此加上之延遲可移除 |
+| 播放失敗 | 停在播放中之狀態,無提示 | 停止並顯示 `textPlayError`,發出 `play-error` 事件 | 要自行處理者監聽 `play-error` |
+| 拖入之檔案皆非音訊 | 發生未捕捉之例外,其後拖入有效檔案亦不自動播放 | 顯示 `textDropNoAudio`,清單與播放狀態不變 | 無 |
+| 停止狀態下按播放按鈕 | 無作用 | 播放目前選取之曲目,未選取者播放第 1 首 | 無 |
+| 暫停中刪除目前之曲目 | 按播放按鈕仍播出已刪除者 | 停止並選取下一首,不自動播放 | 無 |
+| 副檔名之判斷 | 大寫者(如 `SONG.MP3`)與帶 `?`、`#` 之網址不列入;沒有副檔名而名稱恰為 `mp3` 等者列入 | 不分大小寫,網址取 `?`、`#` 之前;沒有副檔名者不列入 | `name` 只寫 `mp3` 等者補上檔名 |
+| 拖曳加入之檔案 | 刪除或移除元件後仍占用記憶體 | 刪除、刪除全部與移除元件時釋放 | 不要另存拖曳檔案之 `url` 供元件以外使用 |
+| 清單捲動後選單區下方之陰影 | 捲回頂端後仍在 | 捲回頂端即消失 | 無 |
+| 隨機播放 | 只有 1 首或特定情形下可能取得無效之位置而中斷 | 每次皆取得其餘曲目之一,只有 1 首者重播 | 無 |
 
 ## Documentation
 To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-audioplayer-vue/module-WAudioplayerVue.html).

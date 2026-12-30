@@ -99,6 +99,8 @@
     AppLanguage: {
       textDrop: "拖曳區",
       textDropMsg: "請拖曳檔案或資料夾進瀏覽器內",
+      textDropNoAudio: "找不到音訊檔案",
+      textPlayError: "無法播放此檔案",
       textPlayItem: "現正播放",
       textWaitUserPlay: "等待您開始播放",
       textTitlePlay: "播放",
@@ -111,7 +113,6 @@
     AppDarkCyan: {
       dropTextColor: "#999",
       menuTextColor: "#999",
-      textColor: "rgba(120,210,250,1)",
       backgroundColor: "#222",
       barHeight: 4,
       barColor: "rgba(120,210,250,1)",
@@ -129,7 +130,6 @@
     AppLightPink: {
       dropTextColor: "#444",
       menuTextColor: "#aaa",
-      textColor: "rgba(240,80,150,1)",
       backgroundColor: "#fafafa",
       barHeight: 6,
       barColor: "rgba(240,80,150,1)",
@@ -173,6 +173,8 @@
                         :items="items"
                         :text-drop="opt.textDrop"
                         :text-drop-msg="opt.textDropMsg"
+                        :text-drop-no-audio="opt.textDropNoAudio"
+                        :text-play-error="opt.textPlayError"
                         :text-play-item="opt.textPlayItem"
                         :text-wait-user-play="opt.textWaitUserPlay"
                         :text-title-play="opt.textTitlePlay"

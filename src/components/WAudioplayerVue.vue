@@ -3,7 +3,6 @@
         :style="`display:inline-block; position:relative; width:100%; height:100%; background:${backgroundColor};`"
         :borderRadius="0"
         :borderWidth="0"
-        :changeItemsAudio="changeItemsAudio"
         @get-files="dropFiles"
         @drop-error="dropError"
     >
@@ -14,7 +13,7 @@
                 <div :style="`text-align:center; width:200px; color:${dropTextColor};`">
                     <div>{{textDrop}}</div>
                     <div style="margin-top:5px; font-size:0.8rem; opacity:0.75;">{{textDropMsg}}</div>
-                    <div style="margin-top:5px; font-size:0.8rem; color:#f26;" v-if="textDropError">{{textDropError}}</div>
+                    <div style="margin-top:5px; font-size:0.8rem; color:#f26;" v-if="textHint">{{textHint}}</div>
                 </div>
             </div>
 
@@ -32,7 +31,7 @@
                     <input style="background:transparent; border:0px; width:100%; color:inherit; font-family:inherit; outline:none;" type="text" spellcheck="false" :value="getPlayingItemName">
                 </div>
 
-                <div style="padding:0px 10px 14px 10px;">
+                <div style="position:relative; padding:0px 10px 14px 10px;">
                     <div style="display:flex; align-items:center;">
 
                         <div ref="barPanel" :style="`background:${barBackgroundColor}; padding:0px 0px; width:100%; height:${barHeight}px; border-radius:10px; cursor:pointer;`" @click="adSeek">
@@ -44,6 +43,14 @@
                         </div>
 
                     </div>
+
+                    <!-- 提示文字置於進度條下方之留白內, 不占高度 -->
+                    <div
+                        style="position:absolute; left:10px; right:10px; bottom:0px; line-height:14px; font-size:0.7rem; color:#f26; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"
+                        :title="textHint"
+                        v-if="textHint"
+                    >{{textHint}}</div>
+
                 </div>
 
                 <div style="padding:0px 12px 15px 12px;">
@@ -51,7 +58,7 @@
                         <div style="margin-right:5px; cursor:pointer;">
                             <WIcon
                                 :title="textTitlePause"
-                                :path="mdiPauseCircleOutline"
+                                :icon="mdiPauseCircleOutline"
                                 :size="40"
                                 :color="menuIconColorActive"
                                 :colorHover="menuIconColorActive"
@@ -60,17 +67,17 @@
                             ></WIcon>
                             <WIcon
                                 :title="textTitlePlay"
-                                :path="mdiPlayCircleOutline"
+                                :icon="mdiPlayCircleOutline"
                                 :size="40"
                                 :color="menuIconColorActive"
                                 :colorHover="menuIconColorActive"
                                 v-if="cPlayMode==='pause' || cPlayMode==='stop'"
-                                @click.native="if(cPlayMode==='pause'){adResume()}else{adPlay(0)}"
+                                @click.native="if(cPlayMode==='pause'){adResume()}else{adStart()}"
                             ></WIcon>
                         </div>
                         <div :style="`margin-right:5px; ${cPlayNextMode==='loop'?'':'cursor:pointer'}`" :title="textTitleLoop">
                             <WIcon
-                                :path="mdiSortDescending"
+                                :icon="mdiSortDescending"
                                 :size="22"
                                 :color="cPlayNextMode==='loop'?menuIconColorActive:menuIconColor"
                                 :colorHover="menuIconColorActive"
@@ -79,7 +86,7 @@
                         </div>
                         <div :style="`margin-right:5px; ${cPlayNextMode==='repeat'?'':'cursor:pointer'}`" :title="textTitleRepeat">
                             <WIcon
-                                :path="mdiReplay"
+                                :icon="mdiReplay"
                                 :size="22"
                                 :color="cPlayNextMode==='repeat'?menuIconColorActive:menuIconColor"
                                 :colorHover="menuIconColorActive"
@@ -88,7 +95,7 @@
                         </div>
                         <div :style="`margin-right:5px; ${cPlayNextMode==='random'?'':'cursor:pointer'}`" :title="textTitleRandom">
                             <WIcon
-                                :path="mdiShoePrint"
+                                :icon="mdiShoePrint"
                                 :size="22"
                                 :color="cPlayNextMode==='random'?menuIconColorActive:menuIconColor"
                                 :colorHover="menuIconColorActive"
@@ -97,7 +104,7 @@
                         </div>
                         <div style="margin-right:5px; cursor:pointer;" :title="textTitleDeleteAll">
                             <WIcon
-                                :path="mdiDelete"
+                                :icon="mdiDelete"
                                 :size="22"
                                 :color="menuIconColor"
                                 :colorHover="menuIconColorActive"
@@ -113,12 +120,12 @@
                 style="height:calc(100% - 129px);"
                 :barColor="scrollBarColor"
                 :barColorHover="scrollBarColorHover"
-                @scroll="scrollList"
+                @change-infor="scrollList"
             >
                 <table style="width:100%; border-collapse:collapse;">
                     <tbody>
                         <tr
-                            :style="`transition:all 0.25s linear; font-size:0.8rem; height:${itemHeightMin}px; ${iPlayItem===kitem?'':'cursor:pointer;'} color:${ iPlayItem===kitem?itemTextColorActive:item.mouseIn?itemTextColorHover:itemTextColor }`"
+                            :style="`transition:all 0.25s linear; font-size:0.8rem; height:${itemHeightMin}px; ${iPlayItem===kitem && cPlayMode!=='stop'?'':'cursor:pointer;'} color:${ iPlayItem===kitem?itemTextColorActive:item.mouseIn?itemTextColorHover:itemTextColor }`"
                             :key="kitem"
                             v-for="(item,kitem) in list"
                             @mouseenter="item.mouseIn=true"
@@ -141,7 +148,7 @@
                             >
                                 <WIcon
                                     style="cursor:pointer;"
-                                    :path="mdiTrashCanOutline"
+                                    :icon="mdiTrashCanOutline"
                                     :size="17"
                                     :color="`${iPlayItem===kitem?itemTextColorActive:itemTextColor}`"
                                     :colorHover="`${iPlayItem===kitem?itemTextColorActive:itemTextColorHover}`"
@@ -161,28 +168,35 @@
 <script>
 import { mdiPlayCircleOutline, mdiPauseCircleOutline, mdiStopCircleOutline, mdiTrashCanOutline, mdiDelete, mdiShoePrint, mdiSortDescending, mdiReplay } from '@mdi/js'
 import each from 'lodash-es/each.js'
+import map from 'lodash-es/map.js'
+import filter from 'lodash-es/filter.js'
+import get from 'lodash-es/get.js'
 import size from 'lodash-es/size.js'
 import isEqual from 'lodash-es/isEqual.js'
 import concat from 'lodash-es/concat.js'
-import cloneDeep from 'lodash-es/cloneDeep.js'
-import pullAt from 'lodash-es/pullAt.js'
 import random from 'lodash-es/random.js'
-import split from 'lodash-es/split.js'
-import last from 'lodash-es/last.js'
 import arrHas from 'wsemi/src/arrHas.mjs'
+import arrPullAt from 'wsemi/src/arrPullAt.mjs'
+import cvErr from 'wsemi/src/cvErr.mjs'
+import getFileName from 'wsemi/src/getFileName.mjs'
+import getFileNameExt from 'wsemi/src/getFileNameExt.mjs'
+import isestr from 'wsemi/src/isestr.mjs'
 import WHowler from 'w-howler'
 import WDropfiles from 'w-component-vue/src/components/WDropfiles.vue'
 import WIcon from 'w-component-vue/src/components/WIcon.vue'
 import WPanelScrolly from 'w-component-vue/src/components/WPanelScrolly.vue'
 
 
-function getFileName(str) {
-    return str.split('\\').pop().split('/').pop()
+//getExt, 取得小寫之副檔名, 不計名稱之頭尾空白, 無副檔名者為''
+function getExt(name) {
+    return getFileNameExt(name.trim()).toLowerCase()
 }
 
 
 /**
- * @vue-prop {Array} [items=[]] 輸入音頻物件陣列，每個物件需有name與url兩欄位，分別提供檔名(含副檔名)與網址，可不給予由使用者拖曳檔案進來組件進行播放
+ * 具播放清單與拖曳加入音檔之音訊播放器
+ *
+ * @vue-prop {Array} [items=[]] 輸入音頻物件陣列，每個物件需有name與url兩欄位，分別提供檔名(含副檔名，不分大小寫)與網址，兩者皆須為非空字串，不符者與非音訊之副檔名者不列入；可不給予由使用者拖曳檔案進來組件進行播放。內容改變時(含就地增減與修改)清單中來自items之曲目整批換新，使用者拖曳加入者保留並接在其後，播放中之曲目仍在(name與url皆相同)則繼續播放，不在則停止；各曲目之name與url皆與上次相同時不更新，不會補回使用者已刪除者，預設[]
  * @vue-prop {String} [dropTextColor='#aaa'] 輸入無播放視窗之提示拖曳文字顏色字串，預設'#aaa'
  * @vue-prop {String} [backgroundColor='#323232'] 輸入背景顏色字串，預設'#323232'
  * @vue-prop {Number} [barHeight=6] 輸入播放進度條高度浮點數，預設6
@@ -200,6 +214,8 @@ function getFileName(str) {
  * @vue-prop {String} [scrollBarColorHover='rgba(200,200,200,0.3)'] 輸入播放項目區右側捲軸顏色字串，預設'rgba(200,200,200,0.3)'
  * @vue-prop {String} [textDrop='Drop zone'] 輸入顯示拖曳文字字串，預設'Drop zone'
  * @vue-prop {String} [textDropMsg='Drag your files or folders and drop them here.'] 輸入顯示拖曳說明文字字串，預設'Drag your files or folders and drop them here.'
+ * @vue-prop {String} [textDropNoAudio='No audio file found.'] 輸入拖入之檔案皆非音訊時之提示文字字串，預設'No audio file found.'
+ * @vue-prop {String} [textPlayError='Unable to play this file.'] 輸入播放失敗時之提示文字字串，預設'Unable to play this file.'
  * @vue-prop {String} [textPlayItem='Now'] 輸入現在正在播放文字字串，預設'Now'
  * @vue-prop {String} [textWaitUserPlay='It's time to play...'] 輸入等待播放文字字串，預設'It's time to play...'
  * @vue-prop {String} [textTitlePlay='Play'] 輸入播放按鈕提示文字字串，預設'Play'
@@ -208,6 +224,7 @@ function getFileName(str) {
  * @vue-prop {String} [textTitleRepeat='Repeat play'] 輸入單曲播放按鈕提示文字字串，預設'Repeat play'
  * @vue-prop {String} [textTitleRandom='Random play'] 輸入隨機播放按鈕提示文字字串，預設'Random play'
  * @vue-prop {String} [textTitleDeleteAll='Delete all'] 輸入刪除全部按鈕提示文字字串，預設'Delete all'
+ * @vue-event {Object} play-error 播放失敗(網址無法載入、格式不支援等)時觸發，傳入{name,url,err}，name為清單所顯示之名稱，url為網址(拖入之檔案為其物件網址)，err為Error；失敗後停在該曲目，不自動播放下一首，再按播放或點該曲目即重試
  */
 export default {
     components: {
@@ -288,6 +305,14 @@ export default {
             type: String,
             default: 'Drag your files or folders and drop them here.', //請拖曳檔案或資料夾進瀏覽器內
         },
+        textDropNoAudio: {
+            type: String,
+            default: 'No audio file found.', //找不到音訊檔案
+        },
+        textPlayError: {
+            type: String,
+            default: 'Unable to play this file.', //無法播放此檔案
+        },
         textPlayItem: {
             type: String,
             default: 'Now', //現正播放
@@ -334,18 +359,16 @@ export default {
             mdiReplay,
 
             wh: null,
-            itemsTemp: [], //若有外部傳入播放項目, 進行暫存藉以判斷是否重複觸發change事件
-            list: [],
-            iPlayItem: null,
-            cPlayItem: '',
-            cPlayMode: 'stop',
+            list: [], //曲目清單, 來自items者在前, 使用者拖曳加入者(bDrop為true)在後
+            iPlayItem: null, //目前曲目於list之位置, 未選取為null
+            cPlayMode: 'stop', //stop, play, pause
             cPlayNextMode: 'loop', //loop, repeat, random
             cPlayTime: '',
             barWidth: 0,
             isScrollTop: true,
             codecs: ['mp3', 'mpeg', 'opus', 'ogg', 'oga', 'wav', 'aac', 'caf', 'm4a', 'mp4', 'weba', 'webm', 'dolby', 'flac'],
 
-            textDropError: null,
+            textHint: '', //拖入或播放失敗之提示文字
 
         }
     },
@@ -362,6 +385,9 @@ export default {
         vo.wh.on('end', () => {
             vo.adPlayNext()
         })
+        vo.wh.on('error', ({ err }) => {
+            vo.adPlayError(err)
+        })
 
     },
     beforeDestroy: function() {
@@ -369,8 +395,8 @@ export default {
 
         let vo = this
 
-        //stop
-        vo.wh.stop()
+        //移除監聽, 播放器為本組件專用故全部移除
+        vo.wh.removeAllListeners()
 
         //deleteAllItems
         vo.deleteAllItems()
@@ -378,31 +404,17 @@ export default {
     },
     computed: {
 
-        changeItemsAudio: function() {
-            //console.log('computed changeItemsAudio')
+        useItems: function() {
+            //console.log('computed useItems')
 
             let vo = this
 
-            //items
-            let items = cloneDeep(vo.items)
-
-            //check eff
-            if (size(vo.items) === 0) {
-                return ''
-            }
-
-            //check equal, 切換組件時可能被vue自動快取導致不會重新mounted(機制複雜), 故導致外部傳入的播放項目會多次觸發change事件, 使得播放項目會重複載入
-            if (!isEqual(vo.items, vo.itemsTemp)) {
-
-                //addItems, 其內改用timer脫勾避免被vue做記憶體偵測, 因清空list而重新觸發本change
-                vo.addItems(items, 'urls')
-
-                //save as
-                vo.itemsTemp = cloneDeep(vo.items)
-
-            }
-
-            return ''
+            //只取有效項目之name與url, 就地增減或修改items時亦重算
+            let items = Array.isArray(vo.items) ? vo.items : []
+            let rs = map(items, (v) => {
+                return { name: get(v, 'name'), url: get(v, 'url') }
+            })
+            return filter(rs, (v) => isestr(v.name) && isestr(v.url))
         },
 
         getPlayingItemName: function() {
@@ -410,12 +422,28 @@ export default {
 
             let vo = this
 
-            let r = vo.textWaitUserPlay
-            if (vo.cPlayItem !== '') {
-                r = vo.cPlayItem
-            }
+            let item = vo.list[vo.iPlayItem]
 
-            return r
+            return item ? item.name : vo.textWaitUserPlay
+        },
+
+    },
+    watch: {
+
+        useItems: {
+            immediate: true,
+            handler: function(items, itemsOld) {
+                //console.log('watch useItems')
+
+                let vo = this
+
+                //check, 父層於模板內給陣列字面值者每次重繪皆觸發, 內容相同時不得更新, 否則會補回使用者已刪除之曲目
+                if (isEqual(items, itemsOld)) {
+                    return
+                }
+
+                vo.changeItems(items)
+            },
         },
 
     },
@@ -450,47 +478,33 @@ export default {
 
         },
 
-        adPlayNext: function(bDelete = false) {
-            //console.log('methods adPlayNext')
+        getNext: function(bDelete = false) {
+            //console.log('methods getNext')
 
             let vo = this
 
             //n
             let n = size(vo.list)
 
-            //kitem
-            let kitem
-            if (!bDelete) {
-                if (vo.cPlayNextMode === 'random') {
-                    kitem = vo.randomItemEx(vo.iPlayItem, n)
-                }
-                else if (vo.cPlayNextMode === 'repeat') {
-                    kitem = vo.iPlayItem
-                }
-                else {
-                    kitem = vo.iPlayItem + 1
-                    if (kitem > size(vo.list) - 1) {
-                        kitem = 0
-                    }
-                }
+            //kitem, bDelete為true代表目前曲目已自清單刪除, 故隨機時不需避開目前位置, 否則同一位置即為下1首
+            let kitem = vo.iPlayItem
+            if (vo.cPlayNextMode === 'random') {
+                kitem = bDelete ? vo.randomItem(n) : vo.randomItemEx(vo.iPlayItem, n)
             }
-            else {
-                //刪除時播放
-                if (vo.cPlayNextMode === 'random') {
-                    //可隨機自己, 因已經刪除當前播放歌曲
-                    kitem = vo.randomItem(n)
-                }
-                else {
-                    //因list變更完iPlayItem不變, 強制播放當前項目即為下1首
-                    kitem = vo.iPlayItem
-                    if (kitem > n - 1) {
-                        kitem = 0
-                    }
-                }
+            else if (vo.cPlayNextMode === 'loop' && !bDelete) {
+                kitem += 1
             }
 
+            return kitem > n - 1 ? 0 : kitem
+        },
+
+        adPlayNext: function(bDelete = false) {
+            //console.log('methods adPlayNext')
+
+            let vo = this
+
             //adPlay force
-            vo.adPlay(kitem, true)
+            vo.adPlay(vo.getNext(bDelete), true)
 
         },
 
@@ -521,10 +535,12 @@ export default {
 
             let vo = this
 
-            //use pause to stop
-            vo.wh.pause()
+            //stop, 停止並釋放音源, 不改變目前曲目
+            vo.wh.stop()
             vo.cPlayMode = 'stop'
             vo.barWidth = 0
+            vo.cPlayTime = ''
+            vo.textHint = ''
 
         },
 
@@ -533,21 +549,64 @@ export default {
 
             let vo = this
 
-            //check
-            if (vo.iPlayItem !== kitem || bForce) {
-                let item = vo.list[kitem]
-                vo.iPlayItem = kitem
-                vo.cPlayItem = item.name
-
-                //reset
-                vo.barWidth = 0
-                vo.cPlayTime = ''
-
-                //play
-                vo.wh.play(item.src, item.ext)
-                vo.cPlayMode = 'play'
-
+            //check, 清單為空或無此曲目
+            let item = vo.list[kitem]
+            if (!item) {
+                return
             }
+
+            //check, 目前曲目於播放中與暫停中不重播, 停止時(含播放失敗)才重播
+            if (vo.iPlayItem === kitem && vo.cPlayMode !== 'stop' && !bForce) {
+                return
+            }
+
+            //reset
+            vo.adReset()
+
+            //play
+            vo.iPlayItem = kitem
+            vo.wh.play(item.src, item.ext)
+            vo.cPlayMode = 'play'
+
+        },
+
+        adStart: function() {
+            //console.log('methods adStart')
+
+            let vo = this
+
+            //停止時按播放鈕, 播放目前曲目, 未選取則播放第1首
+            vo.adPlay(vo.iPlayItem === null ? 0 : vo.iPlayItem, true)
+
+        },
+
+        adPlayError: function(err) {
+            //console.log('methods adPlayError', err)
+
+            let vo = this
+
+            //check, 失敗之通知為非同步, 送達時可能已無目前曲目
+            let item = vo.list[vo.iPlayItem]
+            if (!item) {
+                return
+            }
+
+            //停在該曲目供重試, 不自動播放下1首, 否則全部皆無法播放時會不停循環
+            vo.adReset()
+            vo.textHint = vo.textPlayError
+
+            //emit
+            vo.$emit('play-error', { name: item.name, url: item.src, err })
+
+        },
+
+        revokeUrls: function(items) {
+            //console.log('methods revokeUrls', items)
+
+            //撤銷拖入檔案之物件網址, 須於使用該網址之音源停止後才呼叫; 來自items之網址屬使用端, 不得撤銷
+            each(filter(items, 'bDrop'), (item) => {
+                URL.revokeObjectURL(item.src)
+            })
 
         },
 
@@ -560,9 +619,10 @@ export default {
             vo.adReset()
 
             //clear
+            let list = vo.list
             vo.iPlayItem = null
-            vo.cPlayItem = ''
             vo.list = []
+            vo.revokeUrls(list)
 
         },
 
@@ -575,22 +635,27 @@ export default {
                 //若清單不只1首
 
                 //刪除
-                let list = cloneDeep(vo.list)
-                pullAt(list, kitem)
-                vo.list = list
+                let item = vo.list[kitem]
+                vo.list = arrPullAt(vo.list, kitem)
 
                 //重新播放或更新iPlayItem
                 if (vo.iPlayItem === kitem) {
-                    //若是刪除當前播放歌則播放下1首
-                    vo.adPlayNext(true)
+                    if (vo.cPlayMode === 'play') {
+                        //若是刪除當前播放歌則播放下1首
+                        vo.adPlayNext(true)
+                    }
+                    else {
+                        //暫停中或已停止時, 只移到下1首而不播放
+                        vo.adReset()
+                        vo.iPlayItem = vo.getNext(true)
+                    }
                 }
-                else if (kitem > vo.iPlayItem) {
-                    //不用改變iPlayItem
-                }
-                else {
+                else if (vo.iPlayItem !== null && kitem < vo.iPlayItem) {
                     //刪除當前播放前歌曲, iPlayItem需減1
                     vo.iPlayItem -= 1
                 }
+
+                vo.revokeUrls([item])
 
             }
             else {
@@ -619,39 +684,23 @@ export default {
 
             //let vo = this
 
-            //r, 不得隨機到自己
-            let r
-            if (n === 1) {
-                r = 0
-            }
-            else if (n === 2) {
-                if (i === 0) {
-                    r = 1
-                }
-                else {
-                    r = 0
-                }
-            }
-            else if (n > 2) {
-                r = random(n - 1)
-                while (r === i) {
-                    r = random(n - 1)
-                }
-            }
-            else {
-                r = 0
+            //check
+            if (n <= 1) {
+                return 0
             }
 
-            return r
+            //r, 不得隨機到自己, 由其餘n-1個位置取一, 位於自己之後者順移
+            let r = random(n - 2)
+            return r >= i ? r + 1 : r
         },
 
-        scrollList: function(e) {
-            //console.log('methods scrollList', e)
+        scrollList: function({ r }) {
+            //console.log('methods scrollList', r)
 
             let vo = this
 
-            //isScrollTop
-            vo.isScrollTop = e.r === 0
+            //isScrollTop, r為捲動位置之比例(0至1); scroll事件不含位置, 須聽change-infor
+            vo.isScrollTop = r === 0
 
         },
 
@@ -662,17 +711,14 @@ export default {
 
             let list = []
             each(items, function(item) {
-                let name = item.name
-                let s = split(name, '.')
-                let ext = last(s)
-                let b = arrHas(ext, vo.codecs)
-                if (b) {
-                    let src = URL.createObjectURL(item.file)
+                let ext = getExt(item.name)
+                if (arrHas(ext, vo.codecs)) {
                     list.push({
-                        name,
+                        name: item.name,
                         ext,
-                        src,
+                        src: URL.createObjectURL(item.file),
                         mouseIn: false,
+                        bDrop: true,
                     })
                 }
             })
@@ -686,17 +732,22 @@ export default {
             let vo = this
 
             let list = []
-            each(items, function(item) {
-                let name = getFileName(item.name)
-                let s = split(name, '.')
-                let ext = last(s)
-                let b = arrHas(ext, vo.codecs)
-                if (b) {
+            each(items, function({ name, url }) {
+
+                //head, name可為網址, 副檔名取自查詢字串與錨點之前; 取不到音訊副檔名者改以全名判斷, 因?與#亦可為檔名之字元, 如'Song #1.mp3'
+                let head = name.split(/[?#]/)[0]
+                if (!arrHas(getExt(head), vo.codecs)) {
+                    head = name
+                }
+
+                let ext = getExt(head)
+                if (arrHas(ext, vo.codecs)) {
                     list.push({
-                        name,
+                        name: getFileName(head) + name.slice(head.length),
                         ext,
-                        src: item.url,
+                        src: url,
                         mouseIn: false,
+                        bDrop: false,
                     })
                 }
             })
@@ -704,36 +755,38 @@ export default {
             return list
         },
 
-        addItems: function (items, mode = 'files', autoPlay = false) {
-            //console.log('methods addItems', items, mode)
-
-            //autoPlay可預設為true, 原本為false
-            //chrome禁用自動播放: https://developers.google.com/web/updates/2017/09/autoplay-policy-changes
-            //可用iframe置於網頁最前優先播放超短音頻, 使其他音頻能自動播放: https://olafwempe.com/how-to-enable-audio-and-video-autoplay-with-sound-in-chrome-and-other-browsers-in-2019/
-            //此法又被chrome偵測到而失效，需先由使用者點擊第一次播放後才正常(2019/12/24)
+        changeItems: function(items) {
+            //console.log('methods changeItems', items)
 
             let vo = this
 
-            setTimeout(() => {
+            //list, 來自items者整批換新, 使用者拖曳加入者保留並接在其後
+            let listOld = vo.list
+            vo.list = concat(vo.addUrls(items), filter(listOld, 'bDrop'))
 
-                //list
-                let list = cloneDeep(vo.list)
-                if (mode === 'files') {
-                    list = concat(list, vo.addFiles(items))
-                }
-                else {
-                    list = concat(list, vo.addUrls(items))
-                }
-                vo.list = list
+            //check, 無目前曲目時只需清除先前拖入失敗之提示
+            if (vo.iPlayItem === null) {
+                vo.textHint = ''
+                return
+            }
 
-                //check
-                if (autoPlay) {
-                    if (vo.iPlayItem === null) {
-                        vo.adPlay(0)
-                    }
-                }
+            //inds, 目前曲目於新清單之位置; 同一曲目重複列出時有多個, 取原本之第幾個
+            let cur = listOld[vo.iPlayItem]
+            let findCur = (rows) => {
+                return filter(map(rows, (v, k) => k), (k) => rows[k].name === cur.name && rows[k].src === cur.src)
+            }
+            let inds = findCur(vo.list)
+            let nth = findCur(listOld).indexOf(vo.iPlayItem)
 
-            }, 1)
+            if (size(inds) > 0) {
+                //仍在清單則繼續播放, 只更新位置
+                vo.iPlayItem = inds[Math.min(nth, size(inds) - 1)]
+            }
+            else {
+                //已不在清單則停止, 回到未選取
+                vo.adReset()
+                vo.iPlayItem = null
+            }
 
         },
 
@@ -742,21 +795,31 @@ export default {
 
             let vo = this
 
-            //textDropError
-            vo.textDropError = null
+            //check
+            let list = vo.addFiles(filesTree)
+            if (size(list) === 0) {
+                vo.textHint = vo.textDropNoAudio
+                return
+            }
 
-            //addItems, 改用timer會直接往後呼叫cb
-            vo.addItems(filesTree, 'files', true)
+            vo.textHint = ''
+            vo.list = concat(vo.list, list)
+
+            //autoPlay, 尚未播放過則由第1首開始播放
+            //chrome禁用自動播放, 須由使用者先操作過頁面: https://developers.google.com/web/updates/2017/09/autoplay-policy-changes
+            if (vo.iPlayItem === null) {
+                vo.adPlay(0)
+            }
 
         },
 
         dropError: function(err) {
-            console.log('methods dropError', err)
+            //console.log('methods dropError', err)
 
             let vo = this
 
-            //textDropError
-            vo.textDropError = err
+            //textHint, 只顯示訊息文字
+            vo.textHint = cvErr(err).err
 
         },
 

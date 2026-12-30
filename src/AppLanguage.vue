@@ -11,6 +11,8 @@
                         :items="items"
                         :textDrop="opt.textDrop"
                         :textDropMsg="opt.textDropMsg"
+                        :textDropNoAudio="opt.textDropNoAudio"
+                        :textPlayError="opt.textPlayError"
                         :textPlayItem="opt.textPlayItem"
                         :textWaitUserPlay="opt.textWaitUserPlay"
                         :textTitlePlay="opt.textTitlePlay"

@@ -11,7 +11,6 @@
                         :items="items"
                         :dropTextColor="opt.dropTextColor"
                         :menuTextColor="opt.menuTextColor"
-                        :textColor="opt.textColor"
                         :backgroundColor="opt.backgroundColor"
                         :barHeight="opt.barHeight"
                         :barColor="opt.barColor"
