@@ -34,8 +34,8 @@
                 <div style="position:relative; padding:0px 10px 14px 10px;">
                     <div style="display:flex; align-items:center;">
 
-                        <div ref="barPanel" :style="`background:${barBackgroundColor}; padding:0px 0px; width:100%; height:${barHeight}px; border-radius:10px; cursor:pointer;`" @click="adSeek">
-                            <div :style="`background:${barColor}; width:${barWidth}%; height:${barHeight}px; border-radius:10px;`"></div>
+                        <div ref="barPanel" :style="`background:${barBackgroundColor}; padding:0px 0px; width:100%; height:${useBarHeight}px; border-radius:10px; cursor:pointer;`" @click="adSeek">
+                            <div :style="`background:${barColor}; width:${barWidth}%; height:${useBarHeight}px; border-radius:10px;`"></div>
                         </div>
 
                         <div style="padding-left:10px; text-align:center; font-size:0.7rem; letter-spacing:1px; min-height:16px;">
@@ -125,7 +125,7 @@
                 <table style="width:100%; border-collapse:collapse;">
                     <tbody>
                         <tr
-                            :style="`transition:all 0.25s linear; font-size:0.8rem; height:${itemHeightMin}px; ${iPlayItem===kitem && cPlayMode!=='stop'?'':'cursor:pointer;'} color:${ iPlayItem===kitem?itemTextColorActive:item.mouseIn?itemTextColorHover:itemTextColor }`"
+                            :style="`transition:all 0.25s linear; font-size:0.8rem; height:${useItemHeightMin}px; ${iPlayItem===kitem && cPlayMode!=='stop'?'':'cursor:pointer;'} color:${ iPlayItem===kitem?itemTextColorActive:item.mouseIn?itemTextColorHover:itemTextColor }`"
                             :key="kitem"
                             v-for="(item,kitem) in list"
                             @mouseenter="item.mouseIn=true"
@@ -185,6 +185,7 @@ import WHowler from 'w-howler'
 import WDropfiles from 'w-component-vue/src/components/WDropfiles.vue'
 import WIcon from 'w-component-vue/src/components/WIcon.vue'
 import WPanelScrolly from 'w-component-vue/src/components/WPanelScrolly.vue'
+import numOr from 'w-component-vue/src/js/numOr.mjs'
 
 
 //getExt, 取得小寫之副檔名, 不計名稱之頭尾空白, 無副檔名者為''
@@ -199,7 +200,7 @@ function getExt(name) {
  * @vue-prop {Array} [items=[]] 輸入音頻物件陣列，每個物件需有name與url兩欄位，分別提供檔名(含副檔名，不分大小寫)與網址，兩者皆須為非空字串，不符者與非音訊之副檔名者不列入；可不給予由使用者拖曳檔案進來組件進行播放。內容改變時(含就地增減與修改)清單中來自items之曲目整批換新，使用者拖曳加入者保留並接在其後，播放中之曲目仍在(name與url皆相同)則繼續播放，不在則停止；各曲目之name與url皆與上次相同時不更新，不會補回使用者已刪除者，預設[]
  * @vue-prop {String} [dropTextColor='#aaa'] 輸入無播放視窗之提示拖曳文字顏色字串，預設'#aaa'
  * @vue-prop {String} [backgroundColor='#323232'] 輸入背景顏色字串，預設'#323232'
- * @vue-prop {Number} [barHeight=6] 輸入播放進度條高度浮點數，預設6
+ * @vue-prop {Number} [barHeight=6] 輸入播放進度條高度浮點數，須大於等於0，無效值視為未給，預設6
  * @vue-prop {String} [barColor='#f1d895'] 輸入播放進度條顏色字串，預設'#f1d895'
  * @vue-prop {String} [barBackgroundColor='#222'] 輸入播放進度條背景顏色字串，預設'#222'
  * @vue-prop {String} [menuTextColor='#aaa'] 輸入上方選單區文字顏色字串，預設'#aaa'
@@ -208,7 +209,7 @@ function getExt(name) {
  * @vue-prop {String} [itemTextColor='#aaa'] 輸入播放項目區歌曲文字顏色字串，預設'#aaa'
  * @vue-prop {String} [itemTextColorActive='#f1d895'] 輸入播放項目區播放中的歌曲文字顏色字串，預設'#f1d895'
  * @vue-prop {String} [itemTextColorHover='#ccc'] 輸入播放項目區歌曲文字Hover時顏色字串，預設'#ccc'
- * @vue-prop {Number} [itemHeightMin=48] 輸入播放項目區歌曲項目最小高度浮點數，預設48
+ * @vue-prop {Number} [itemHeightMin=48] 輸入播放項目區歌曲項目最小高度浮點數，須大於等於0，無效值視為未給，預設48
  * @vue-prop {String} [itemSeplineColor='#444'] 輸入播放項目區歌曲下分隔條顏色字串，預設'#444'
  * @vue-prop {String} [scrollBarColor='rgba(200,200,200,0.2)'] 輸入播放項目區右側捲軸顏色字串，預設'rgba(200,200,200,0.2)'
  * @vue-prop {String} [scrollBarColorHover='rgba(200,200,200,0.3)'] 輸入播放項目區右側捲軸顏色字串，預設'rgba(200,200,200,0.3)'
@@ -395,8 +396,10 @@ export default {
 
         let vo = this
 
-        //移除監聽, 播放器為本組件專用故全部移除
-        vo.wh.removeAllListeners()
+        //移除監聽, 播放器為本組件專用故全部移除; 未掛載即銷毀者沒有播放器
+        if (vo.wh) {
+            vo.wh.removeAllListeners()
+        }
 
         //deleteAllItems
         vo.deleteAllItems()
@@ -425,6 +428,24 @@ export default {
             let item = vo.list[vo.iPlayItem]
 
             return item ? item.name : vo.textWaitUserPlay
+        },
+
+        useBarHeight: function() {
+            //console.log('computed useBarHeight')
+
+            let vo = this
+
+            //給了而無效者視同未給, 取宣告之預設
+            return numOr(vo.barHeight, 6, { min: 0 })
+        },
+
+        useItemHeightMin: function() {
+            //console.log('computed useItemHeightMin')
+
+            let vo = this
+
+            //給了而無效者視同未給, 取宣告之預設
+            return numOr(vo.itemHeightMin, 48, { min: 0 })
         },
 
     },
@@ -535,8 +556,10 @@ export default {
 
             let vo = this
 
-            //stop, 停止並釋放音源, 不改變目前曲目
-            vo.wh.stop()
+            //stop, 停止並釋放音源, 不改變目前曲目; 未掛載即銷毀者沒有播放器
+            if (vo.wh) {
+                vo.wh.stop()
+            }
             vo.cPlayMode = 'stop'
             vo.barWidth = 0
             vo.cPlayTime = ''
@@ -734,22 +757,22 @@ export default {
             let list = []
             each(items, function({ name, url }) {
 
-                //head, name可為網址, 副檔名取自查詢字串與錨點之前; 取不到音訊副檔名者改以全名判斷, 因?與#亦可為檔名之字元, 如'Song #1.mp3'
-                let head = name.split(/[?#]/)[0]
-                if (!arrHas(getExt(head), vo.codecs)) {
-                    head = name
-                }
-
-                let ext = getExt(head)
-                if (arrHas(ext, vo.codecs)) {
-                    list.push({
-                        name: getFileName(head) + name.slice(head.length),
-                        ext,
-                        src: url,
-                        mouseIn: false,
-                        bDrop: false,
-                    })
-                }
+                //head, name可為網址, 副檔名取自查詢字串與錨點之前; 因?與#亦可為檔名之字元, 如'Song #1.mp3', 故依序試至各個?與#之前, 最後為全名, 以第一個得到音訊副檔名者為準
+                let head = ''
+                each(name.split(/(?=[?#])/), (v) => {
+                    head += v
+                    let ext = getExt(head)
+                    if (arrHas(ext, vo.codecs)) {
+                        list.push({
+                            name: getFileName(head) + name.slice(head.length),
+                            ext,
+                            src: url,
+                            mouseIn: false,
+                            bDrop: false,
+                        })
+                        return false //跳出
+                    }
+                })
             })
 
             return list

@@ -183,6 +183,7 @@ function writeHtml(v) {
         mounted: v.mounted,
         computed: v.computed,
         methods: v.methods,
+        extra: v.extra,
         procHtml,
         fpHtml: `${fdTestHtml}${v.fn}.html`,
     }
@@ -202,7 +203,7 @@ function extractApp(fn) {
     let hh = fs.readFileSync(fdSrc + fn, 'utf8')
 
     //parseVueCode
-    let { tmp, data, mounted, computed, methods } = parseVueCode(hh)
+    let { tmp, data, mounted, computed, methods, extra } = parseVueCode(hh, fn)
 
     //writeHtml
     writeHtml({
@@ -213,6 +214,7 @@ function extractApp(fn) {
         mounted,
         computed,
         methods,
+        extra,
     })
 
 }

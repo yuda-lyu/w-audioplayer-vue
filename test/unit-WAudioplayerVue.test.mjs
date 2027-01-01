@@ -148,13 +148,20 @@ describe('unit WAudioplayerVue', function() {
             assert.deepEqual(played(c), ['play ./b.mp3 mp3'])
         })
 
-        it('進度條: 依點擊處之比例跳轉; 換曲時進度與時間歸零', async function() {
-            let c = mount({ items: items('ab') })
+        it('進度條: 依點擊處之比例跳轉; 換曲時進度與時間歸零; 底色、顏色依設定, 寬度為播放之百分比', async function() {
+            let c = mount({ items: items('ab') }, (d) => ({ items: d.items, barBackgroundColor: '#123456', barColor: '#654321' }))
+            //bar, 進度條外框之底色, 進度條之顏色與寬度
+            let bar = () => {
+                let [outer, inner] = [c.ap.$refs.barPanel, c.ap.$refs.barPanel.all()[1]]
+                return [outer.style.background, inner.style.background, inner.style.width]
+            }
+            assert.deepEqual(bar(), ['#123456', '#654321', '0%'])
             c.ap.adPlay(0)
             c.wh.emit('refresh', { prog: 40, timeShow: '00:02/00:05' })
             await tick()
             assert.match(c.text(), /00:02\/00:05/)
             assert.equal(c.ap.barWidth, 40)
+            assert.deepEqual(bar(), ['#123456', '#654321', '40%'])
             played(c)
             c.ap.$refs.barPanel.clientWidth = 200
             c.ap.$refs.barPanel.fire('click', { offsetX: 50 })
@@ -178,6 +185,24 @@ describe('unit WAudioplayerVue', function() {
             assert.deepEqual(await colors(), ['#333333', '#222222'])
             c.row(1).fire('mouseleave')
             assert.deepEqual(await colors(), ['#333333', '#111111'])
+        })
+
+        it('barHeight與itemHeightMin: 有效數字(含數字字串與0)照用, 無效值取宣告之預設; 其後之更新亦同', async function() {
+            let { barHeight, itemHeightMin } = kit.Cmp.props
+            assert.deepEqual([barHeight.default, itemHeightMin.default], [6, 48])
+            //heights, 進度條外框、進度條、曲目列之高度
+            let heights = (c) => [c.ap.$refs.barPanel, c.ap.$refs.barPanel.all()[1], c.row(0)].map((v) => v.style.height)
+            let bads = [undefined, null, '', ' ', '10px', 'abc', '0x10', -1, '-1', NaN, Infinity, true, {}, [5], () => 5]
+            let goods = [[0, '0px'], [4, '4px'], [12.5, '12.5px'], ['10', '10px'], [' 10 ', '10px']]
+            let c = mount({ items: items('a'), h: 20 }, (d) => ({ items: d.items, barHeight: d.h, itemHeightMin: d.h }))
+            assert.deepEqual(heights(c), ['20px', '20px', '20px'])
+            for (let [i, [v, h]] of [...bads.map((v) => [v, null]), ...goods].entries()) {
+                let want = h === null ? ['6px', '6px', '48px'] : [h, h, h]
+                assert.deepEqual(heights(mount({ items: items('a') }, (d) => ({ items: d.items, barHeight: v, itemHeightMin: v }))), want, `第${i}個`)
+                c.vm.h = v
+                await tick()
+                assert.deepEqual(heights(c), want, `更新為第${i}個`)
+            }
         })
 
     })
@@ -358,8 +383,9 @@ describe('unit WAudioplayerVue', function() {
     describe('副檔名', function() {
 
         let parse = (name) => {
-            let r = mount({ items: [{ name, url: './u' }] }).ap.list[0]
-            return r ? [r.name, r.ext] : null
+            let list = mount({ items: [{ name, url: './u' }] }).ap.list
+            assert.ok(list.length <= 1, `一項至多列入一次: ${name}`)
+            return list.length > 0 ? [list[0].name, list[0].ext] : null
         }
 
         it('不分大小寫, 交給播放器者為小寫; 不計頭尾空白, 畫面仍顯示原名', function() {
@@ -385,6 +411,18 @@ describe('unit WAudioplayerVue', function() {
             assert.deepEqual(parse('Why?.mp3'), ['Why?.mp3', 'mp3'])
             assert.deepEqual(parse('get.php?file=b.wav'), ['get.php?file=b.wav', 'wav'])
             assert.equal(parse('a.txt?x=1'), null)
+        })
+
+        it('name有多個?或#者, 依序試至各個?、#之前, 以第一個得到音訊副檔名者為準', function() {
+            assert.deepEqual(parse('a?b.mp3?c'), ['a?b.mp3?c', 'mp3'])
+            assert.deepEqual(parse('Song #1.mp3#t=5'), ['Song #1.mp3#t=5', 'mp3'])
+            assert.deepEqual(parse('??a#.OGG?#'), ['??a#.OGG?#', 'ogg'])
+            assert.deepEqual(parse('a?b.mp3?c.wav'), ['a?b.mp3?c.wav', 'mp3'])
+            assert.deepEqual(parse('https://example.com/get.php?file=/m/b.wav&x=1#t'), null)
+            assert.deepEqual(parse('https://example.com/get.php?file=/m/b.wav#t'), ['b.wav#t', 'wav'])
+            for (let name of ['?', '#?', 'a?b?c', 'a.txt?b.txt?c.txt', 'mp3?mp3?mp3']) {
+                assert.equal(parse(name), null, name)
+            }
         })
 
         it('拖入之檔案亦同, 惟為真檔名故?與#不視為網址之分隔', async function() {
@@ -736,6 +774,27 @@ describe('unit WAudioplayerVue', function() {
             assert.deepEqual(c.wh.eventNames().sort(), ['end', 'error', 'refresh'])
             c.destroy()
             assert.deepEqual(c.wh.eventNames(), [])
+        })
+
+        it('建立後未掛載即銷毀者不拋錯, 其餘清理照做', function() {
+            let { warnHandler, errorHandler } = kit.Vue.config
+            let c = mount({ items: [] }) //取得紀錄
+            let errs = []
+            Object.assign(kit.Vue.config, { warnHandler: (msg) => errs.push(msg), errorHandler: (err) => errs.push(err.message) })
+            try {
+                c.log.length = 0
+                let vm = new (kit.Vue.extend(kit.Cmp))({ propsData: { items: items('ab') } })
+                assert.equal(vm.list.length, 2)
+                vm.list = vm.list.concat(vm.addFiles([{ name: 'x.mp3', file: { name: 'x.mp3' } }]))
+                let src = vm.list[2].src
+                vm.$destroy()
+                assert.deepEqual(errs, [])
+                assert.deepEqual([vm._isDestroyed, vm.list, vm.iPlayItem], [true, [], null])
+                assert.deepEqual(c.log, [['create', src], ['revoke', src]]) //物件網址已撤銷, 沒有播放器之動作
+            }
+            finally {
+                Object.assign(kit.Vue.config, { warnHandler, errorHandler })
+            }
         })
 
         it('拖入後於讀取完成前、items更新後於同一輪即移除元件: 不建立網址、不播放、不留計時器', async function() {

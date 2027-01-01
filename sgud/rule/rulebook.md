@@ -42,9 +42,10 @@
 
 ## R6 副檔名
 
-- **規則**:以`getExt`(wsemi `getFileNameExt`,去頭尾空白後轉小寫)取得,須列於`codecs`.來自`items`者先以`?`、`#`之前判斷,取不到音訊副檔名才以全名判斷,因兩者亦為檔名之合法字元(如`Song #1.mp3`);拖入者為真檔名,直接以全名判斷.交給播放器者為小寫,畫面顯示原名(網址則為最後一段).
+- **規則**:以`getExt`(wsemi `getFileNameExt`,去頭尾空白後轉小寫)取得,須列於`codecs`.來自`items`者由前而後依序試至各個`?`、`#`之前,最後為全名,以第一個得到音訊副檔名者為準:兩者亦為檔名之合法字元(如`Song #1.mp3`),只試第一個與全名者會漏掉`Song #1.mp3?v=1`;拖入者為真檔名,直接以全名判斷.交給播放器者為小寫,畫面顯示原名(網址則為最後一段).
+- **刻意之次序**:多個切點皆得音訊副檔名者取最先者(網址之查詢字串內亦可能帶檔名,如`/a.mp3?next=b.wav`).
 - **刻意之界限**:零寬字元不處理.
-- **盤點指令**:`git grep -n "getExt(" -- src`,預期4筆(定義1、使用3).
+- **盤點指令**:`git grep -n "getExt(" -- src`,預期3筆(定義1、使用2).
 - **對應測試**:`unit-WAudioplayerVue`〈副檔名〉;`unit-interface`第3案(README所列與`codecs`相同).
 
 ## R7 物件網址:先停止使用它之音源,再撤銷
@@ -55,9 +56,9 @@
 
 ## R8 移除元件後不留監聽、計時器與後續動作
 
-- **規則**:`beforeDestroy`先`wh.removeAllListeners()`再`deleteAllItems()`.本檔不自建計時器與DOM監聽(拖曳區與捲動面板之監聽由各元件自行移除;進度計時器由`w-howler`於`stop`清除).
-- **盤點指令**:`git grep -n "vo.wh.on(" -- src`,預期3筆;`git grep -n -e setTimeout -e setInterval -e addEventListener -- src`,預期0筆.
-- **對應測試**:`unit-WAudioplayerVue`〈物件網址與銷毀〉後2案;`e2e-WAudioplayerVue`第5、6案.
+- **規則**:`beforeDestroy`先`wh.removeAllListeners()`再`deleteAllItems()`.播放器`wh`於`mounted`才建立,未掛載即銷毀者沒有`wh`:銷毀時會經過之兩處(`beforeDestroy`與`adReset`)先判`vo.wh`,其餘清理照做;其餘使用`wh`之處皆由掛載後之操作觸發,不判.本檔不自建計時器與DOM監聽(拖曳區與捲動面板之監聽由各元件自行移除;進度計時器由`w-howler`於`stop`清除).
+- **盤點指令**:`git grep -n "vo.wh.on(" -- src`,預期3筆;`git grep -n "if (vo.wh)" -- src`,預期2筆;`git grep -n -e setTimeout -e setInterval -e addEventListener -- src`,預期0筆.
+- **對應測試**:`unit-WAudioplayerVue`〈物件網址與銷毀〉(含〈建立後未掛載即銷毀者不拋錯, 其餘清理照做〉);`e2e-WAudioplayerVue`第5、6案.
 
 ## R9 隨機選曲
 
@@ -69,6 +70,13 @@
 
 - **規則**:JSDoc之`@vue-prop`、`@vue-event`,README之範例、副檔名清單與API一覽,須與程式之`props`、預設值、`codecs`相同.API一覽由發布流程重產,不手改;新增屬性時另補`src/AppLanguage.vue`(文字類)與三處語系設定(`public/index.html`、`toolg/gDistApp.mjs`、`toolg/gExtractHtml.mjs`).
 - **對應測試**:`unit-interface`第2～5案(第2案含語系示範與三處語系設定須給全部文字屬性).
+
+## R11 數值屬性之無效值取預設
+
+- **規則**:組入樣式之數值屬性一律經計算屬性以`numOr(值, 預設, { min: 0 })`(`w-component-vue/src/js/numOr.mjs`)取得,模板不直接用屬性原值.給了而無效者(負數、`NaN`、無限大、無法轉為數字者)視同未給,取宣告之預設,不發事件、不警告;數字字串算有效.理由:無效之高度使整條樣式宣告失效,進度條高度為0而看不到.
+- **全集**:數值屬性共2個,`barHeight`(6)與`itemHeightMin`(48),已套.`barWidth`為播放進度之資料而非屬性,由程式算出.
+- **盤點指令**:`git grep -n "type: Number" -- src/components`,預期2筆;`git grep -n "numOr(" -- src`,預期2筆;`git grep -n -e "{barHeight}" -e "{itemHeightMin}" -- src`,預期0筆.
+- **對應測試**:`unit-WAudioplayerVue`〈barHeight與itemHeightMin: 有效數字…〉案.
 
 ## e2e映射
 
